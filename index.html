@@ -23,10 +23,26 @@
   <!-- Единственный элемент интерфейса сверху — индикатор прогресса -->
   <div class="progress" aria-hidden="true"><span class="progress__bar"></span></div>
 
-  <!-- След и 2D-спутник (позиционируются скриптом) -->
-  <canvas class="trail" aria-hidden="true"></canvas>
+  <!-- 2D-спутник с цельным светящимся хвостом (единый слой — никогда не отрывается) -->
   <div class="sat" aria-hidden="true">
     <span class="sat__aura"></span>
+    <svg class="sat__tail" viewBox="-70 -70 140 140" width="140" height="140">
+      <defs>
+        <linearGradient id="tailGlow" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="-30" y2="0">
+          <stop offset="0" stop-color="#FCE19C" stop-opacity=".46"/>
+          <stop offset=".45" stop-color="#E6BE6A" stop-opacity=".16"/>
+          <stop offset="1" stop-color="#E6BE6A" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="tailCore" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="-30" y2="0">
+          <stop offset="0" stop-color="#FFFDF2" stop-opacity=".96"/>
+          <stop offset=".35" stop-color="#FCE19C" stop-opacity=".62"/>
+          <stop offset=".75" stop-color="#E6BE6A" stop-opacity=".15"/>
+          <stop offset="1" stop-color="#E6BE6A" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path class="sat__tail-glow" fill="url(#tailGlow)" d=""/>
+      <path class="sat__tail-core" fill="url(#tailCore)" d=""/>
+    </svg>
     <svg class="sat__svg" viewBox="-34 -14 48 28" width="48" height="28">
       <defs>
         <radialGradient id="satHead" cx="38%" cy="32%" r="72%">
@@ -46,6 +62,7 @@
         <line x1="-8" y1="0" x2="-31" y2="0"/>
         <line x1="-5" y1="4.5" x2="-27" y2="10"/>
       </g>
+      <circle r="10.2" fill="#040405" opacity=".32"/>
       <circle r="9" fill="url(#satHead)"/>
       <line x1="0" y1="-8.7" x2="0" y2="8.7" stroke="#5A3F16" stroke-opacity=".65" stroke-width=".85"/>
       <circle r="8.6" fill="none" stroke="#FFF6DE" stroke-opacity=".55" stroke-width=".5"/>

@@ -102,37 +102,41 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   will-change: transform;
 }
 
-/* ---------- 2D-спутник и след ---------- */
-.trail {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 4;
-  pointer-events: none;
-}
+/* ---------- 2D-спутник и встроенный хвост (единый GPU-слой) ---------- */
 .sat {
   position: fixed;
   left: 0;
   top: 0;
-  width: 48px;
-  height: 28px;
-  z-index: 5;
+  width: 0;
+  height: 0;
+  z-index: 6;
   pointer-events: none;
-  transform-origin: 34px 14px;   /* центр «головы» */
   opacity: 0;
   will-change: transform, opacity;
 }
+.sat__tail {
+  position: absolute;
+  left: -70px;
+  top: -70px;
+  width: 140px;
+  height: 140px;
+  overflow: visible;
+  pointer-events: none;
+}
 .sat__svg {
-  position: relative;
+  position: absolute;
+  left: -34px;
+  top: -14px;
+  width: 48px;
+  height: 28px;
   display: block;
   overflow: visible;
-  filter: drop-shadow(0 2px 6px rgba(4, 4, 5, .65));
+  transform-origin: 34px 14px;
 }
 .sat__aura {
   position: absolute;
-  left: -36px;  /* 34 - 70 */
-  top: -56px;   /* 14 - 70 */
+  left: -70px;
+  top: -70px;
   width: 140px;
   height: 140px;
   border-radius: 50%;
@@ -336,9 +340,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   display: grid;
   place-items: center;
   background:
-    radial-gradient(120% 90% at var(--gx, 30%) var(--gy, 25%), rgba(var(--gold-rgb), .24), transparent 58%),
-    radial-gradient(90% 80% at 88% 105%, rgba(120, 72, 26, .36), transparent 62%),
-    linear-gradient(160deg, #1b1712, #0b0a08 72%);
+    radial-gradient(100% 100% at 50% 50%, transparent 44%, rgba(7, 6, 5, .74) 100%),
+    radial-gradient(closest-side at var(--gx, 50%) var(--gy, 42%), rgba(var(--gold-rgb), .22), rgba(var(--gold-rgb), .07) 52%, transparent 100%),
+    radial-gradient(closest-side at 62% 66%, rgba(140, 88, 34, .24), transparent 100%),
+    linear-gradient(160deg, #171410, #0a0907 78%);
 }
 .ph::before {
   content: '';
@@ -406,7 +411,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   justify-content: center;
   gap: clamp(22px, 4.5vh, 50px);
   padding: clamp(48px, 8vh, 90px) var(--pad) clamp(28px, 5vh, 56px);
-  overflow: hidden;
+  overflow: visible;
 }
 .studio__head {
   display: flex;
@@ -421,11 +426,18 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   gap: clamp(14px, 2vw, 28px);
 }
 .space-card {
+  --glow: 0;
   padding: 12px;
-  opacity: .62;
-  transition: opacity .6s ease, border-color .6s ease, box-shadow .6s ease, transform .7s var(--ease);
+  opacity: calc(.64 + .36 * var(--glow));
+  border-color: rgba(252, 225, 156, calc(.18 + .60 * var(--glow)));
+  transform: translateY(calc(-6px * var(--glow)));
+  box-shadow:
+    0 24px 60px -30px rgba(0, 0, 0, .8),
+    0 0 0 1px rgba(var(--gold2-rgb), calc(.22 * var(--glow))),
+    0 18px 54px -16px rgba(var(--gold-rgb), calc(.44 * var(--glow))),
+    inset 0 0 36px rgba(var(--gold-rgb), calc(.07 * var(--glow)));
 }
-.space-card .ph { height: clamp(140px, 32vh, 340px); transition: filter .6s ease; filter: saturate(.7) brightness(.8); }
+.space-card .ph { height: clamp(140px, 32vh, 340px); }
 .space-card__body { padding: 16px 8px 6px; }
 .space-card__title {
   font-family: var(--ff-display);
@@ -433,18 +445,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   font-size: clamp(18px, 1.6vw, 23px);
   letter-spacing: -.01em;
   margin-bottom: 8px;
+  transition: color .55s ease;
 }
 .space-card__text { color: var(--muted); font-size: 14px; line-height: 1.55; }
-.space-card.is-active {
-  opacity: 1;
-  border-color: var(--line-strong);
-  transform: translateY(-6px);
-  box-shadow:
-    0 0 0 1px rgba(var(--gold2-rgb), .25),
-    0 26px 70px -24px rgba(var(--gold-rgb), .5),
-    inset 0 0 40px rgba(var(--gold-rgb), .06);
-}
-.space-card.is-active .ph { filter: none; }
 .space-card.is-active .space-card__title { color: var(--gold-2); }
 
 /* ---------- 3. АРТИСТЫ ---------- */
@@ -454,7 +457,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   top: 0;
   height: 100vh;
   height: 100svh;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -478,10 +482,16 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   touch-action: pan-y;
 }
 .artist-card {
+  --glow: 0;
   flex: 0 0 auto;
   width: var(--cardW);
   padding: 12px;
-  transition: border-color .5s ease, box-shadow .5s ease;
+  border-color: rgba(252, 225, 156, calc(.18 + .60 * var(--glow)));
+  box-shadow:
+    0 24px 60px -30px rgba(0, 0, 0, .8),
+    0 0 0 1px rgba(var(--gold2-rgb), calc(.20 * var(--glow))),
+    0 20px 56px -18px rgba(var(--gold-rgb), calc(.42 * var(--glow))),
+    inset 0 0 32px rgba(var(--gold-rgb), calc(.06 * var(--glow)));
   will-change: transform;
 }
 .artist-card .ph { height: clamp(200px, 40vh, 440px); }
@@ -493,10 +503,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   font-size: clamp(22px, 2vw, 28px);
   letter-spacing: -.01em;
   margin: 4px 0 14px;
-}
-.artist-card.is-center {
-  border-color: var(--line-strong);
-  box-shadow: 0 0 0 1px rgba(var(--gold2-rgb), .2), 0 30px 70px -26px rgba(var(--gold-rgb), .45);
 }
 
 /* ---------- 4. РЕЛИЗЫ ---------- */
@@ -555,9 +561,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .rel-stage {
   --relW: clamp(220px, 25vw, 320px);
   position: relative;
-  height: calc(var(--relW) + 190px);
+  height: calc(var(--relW) + 210px);
   perspective: 1400px;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -850,6 +857,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .h2 { font-size: clamp(27px, 8vw, 40px); }
   .eyebrow { font-size: 11px; margin-bottom: 10px; }
   .arrow { width: 46px; height: 46px; font-size: 17px; }
+  /* лёгкое матовое стекло на мобильных для стабильных 60 FPS при быстром скролле */
+  .glass {
+    background: linear-gradient(160deg, rgba(28, 24, 19, .88), rgba(11, 10, 9, .92));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 
   /* Студия: карточки в колонку, фото слева */
   .studio__sticky { gap: 16px; padding-top: 44px; padding-bottom: 20px; }
@@ -861,6 +874,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
     gap: 12px;
     padding: 8px;
     border-radius: 18px;
+    transform: translateX(calc(4px * var(--glow)));
   }
   .space-card .ph { height: clamp(88px, 15svh, 140px); border-radius: 11px; }
   .space-card .ph::after { inset: 6px; }
@@ -876,7 +890,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .space-card.is-active { transform: translateX(4px); }
 
   /* Артисты */
   .artists__sticky { padding-top: 44px; }

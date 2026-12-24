@@ -31,8 +31,12 @@
   const logoMark = $('.logo__mark');
   const caption = $('.hero__caption');
   const sat = $('.sat');
-  const trailEl = $('.trail');
-  const trailCtx = trailEl.getContext('2d');
+  const satSvg = $('.sat__svg');
+  const tailSvg = $('.sat__tail');
+  const tailGlowPath = $('.sat__tail-glow');
+  const tailCorePath = $('.sat__tail-core');
+  const tailGlowGrad = $('#tailGlow');
+  const tailCoreGrad = $('#tailCore');
   const progressBar = $('.progress__bar');
 
   const studio = $('.studio');
@@ -50,13 +54,12 @@
   const toTopBtn = $('.to-top');
 
   /* ---------- state ---------- */
-  const SAT_HX = 34, SAT_HY = 14;           // координаты центра «головы» в элементе .sat
   const ORBIT_SPEED = TAU / 10.5;            // один оборот ≈ 10.5 с
   const RING_TILT = -9 * Math.PI / 180;
   const RING_PEAK = 0.25;                    // яркая дуга спереди-справа, слева плавно затухает в 0
   const U_RISE0 = 0.08, U_PEAK = 0.34, U_FALL1 = 0.92;
   const RING_DARK = RING_PEAK - U_PEAK * TAU; // центр полностью прозрачного участка
-  const TAIL_N = 12;                         // компактная эластичная цепочка для светящегося хвоста
+  const TAIL_N = 10;                         // компактная эластичная цепочка в локальных координатах спутника
 
   const S = {
     W: 0, H: 0, dpr: 1, mobile: false, baseScale: 1,
@@ -142,29 +145,49 @@
     const K = [];
     const add = (s, x, y) => K.push({ s, x, y });
 
-    add(0, W * 0.72, H * 0.36);
-    add(S.heroH * 0.72, W * (mobile ? 0.22 : 0.2), H * 0.56);
+    if (mobile) {
+      // на телефоне траектория мягкая и плавная — без резких метаний от края до края при быстром скролле
+      add(0, W * 0.72, H * 0.36);
+      add(S.heroH * 0.75, W * 0.76, H * 0.42);
 
-    // студия: спокойное плавное скольжение без резких прыжков по высоте/ширине
-    const st = S.studio;
-    add(st.top - H * 0.25, W * (mobile ? 0.84 : 0.22), H * 0.28);
-    st.cards.forEach((c, i) => {
-      const s = st.top + ((i + 0.5) / st.cards.length) * st.pinLen;
-      if (mobile) add(s, c.x + c.w - 20 + (i === 1 ? -10 : 0), c.y + c.h * 0.28);
-      else add(s, c.x + c.w * 0.5, c.y + (i === 1 ? 10 : -4));
-    });
+      const st = S.studio;
+      st.cards.forEach((c, i) => {
+        const s = st.top + ((i + 0.5) / st.cards.length) * st.pinLen;
+        add(s, c.x + c.w - 22 - (i === 1 ? 10 : 0), c.y + c.h * 0.28);
+      });
 
-    // артисты: спутник спокойно парит у края галереи и почти не смещается при листании фото
-    const ar = S.art;
-    const artY = clamp(ar.cardTop - 10, H * 0.2, H * 0.36);
-    add(ar.top - H * 0.3, W * (mobile ? 0.84 : 0.84), artY - 12);
-    add(ar.top + ar.pinLen * 0.5, W * (mobile ? 0.82 : 0.80), artY + 8);
-    add(ar.top + ar.pinLen, W * (mobile ? 0.78 : 0.76), artY - 4);
+      const ar = S.art;
+      const artY = clamp(ar.cardTop - 10, H * 0.2, H * 0.34);
+      add(ar.top, W * 0.82, artY);
+      add(ar.top + ar.pinLen, W * 0.76, artY + 6);
 
-    // релизы: один мягкий переход и спокойная позиция на фоне секции
-    const relTop = releases.getBoundingClientRect().top + window.scrollY;
-    add(relTop - H * 0.25, W * (mobile ? 0.18 : 0.16), H * 0.36);
-    add(relTop + releases.offsetHeight * 0.5 - H * 0.5, W * (mobile ? 0.85 : 0.86), H * 0.24);
+      const relTop = releases.getBoundingClientRect().top + window.scrollY;
+      add(relTop - H * 0.2, W * 0.24, H * 0.34);
+      add(relTop + releases.offsetHeight * 0.5 - H * 0.5, W * 0.80, H * 0.24);
+    } else {
+      add(0, W * 0.72, H * 0.36);
+      add(S.heroH * 0.72, W * 0.2, H * 0.56);
+
+      // студия: спокойное плавное скольжение вдоль верхнего края карточек
+      const st = S.studio;
+      add(st.top - H * 0.25, W * 0.22, H * 0.28);
+      st.cards.forEach((c, i) => {
+        const s = st.top + ((i + 0.5) / st.cards.length) * st.pinLen;
+        add(s, c.x + c.w * 0.5, c.y + (i === 1 ? 10 : -4));
+      });
+
+      // артисты: спутник спокойно парит у края галереи
+      const ar = S.art;
+      const artY = clamp(ar.cardTop - 10, H * 0.2, H * 0.36);
+      add(ar.top - H * 0.3, W * 0.84, artY - 12);
+      add(ar.top + ar.pinLen * 0.5, W * 0.80, artY + 8);
+      add(ar.top + ar.pinLen, W * 0.76, artY - 4);
+
+      // релизы: один мягкий переход и спокойная позиция
+      const relTop = releases.getBoundingClientRect().top + window.scrollY;
+      add(relTop - H * 0.25, W * 0.16, H * 0.36);
+      add(relTop + releases.offsetHeight * 0.5 - H * 0.5, W * 0.86, H * 0.24);
+    }
 
     // финал — над футером / кнопкой «В начало» без перекрытия текста
     const br = toTopBtn.getBoundingClientRect();
@@ -262,9 +285,9 @@
 
     S.maxScroll = Math.max(1, root.scrollHeight - S.H);
 
-    sizeCanvas(trailEl, S.W, S.H);
     buildPath();
     layoutRel();
+    lastStudioQ = -999;
     lastGalleryT = -1;
   }
 
@@ -280,20 +303,15 @@
   let flightAng = Math.PI * 0.35;
   let angleDisp = 0;
   let satZ = '';
-  let activeStudio = -2;
+  let lastStudioQ = -999;
   let lastGalleryT = -1;
-  let trailWasDrawn = false;
   let returningTop = false;
   let retStartScroll = 1, retStartX = 0, retStartY = 0;
+  // локальные координаты хвоста относительно центра головы (0, 0) — физически не может оторваться
   const tailNodes = Array.from({ length: TAIL_N }, () => ({ x: 0, y: 0 }));
 
-  function resetTail(x, y) {
-    for (let i = 0; i < TAIL_N; i++) { tailNodes[i].x = x; tailNodes[i].y = y; }
-    if (trailWasDrawn) {
-      trailCtx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
-      trailCtx.clearRect(0, 0, S.W, S.H);
-      trailWasDrawn = false;
-    }
+  function resetTail() {
+    for (let i = 0; i < TAIL_N; i++) { tailNodes[i].x = 0; tailNodes[i].y = 0; }
   }
 
   function frame(now) {
@@ -302,12 +320,10 @@
     time += dt;
 
     const sc = window.scrollY;
-    const rawVel = (sc - lastScroll) / dt;
     lastScroll = sc;
-    scrollVel += (rawVel - scrollVel) * (1 - Math.exp(-dt * 5));
 
     if (!returningTop) {
-      sScroll += (sc - sScroll) * (1 - Math.exp(-dt * 8));
+      sScroll += (sc - sScroll) * (1 - Math.exp(-dt * (S.mobile ? 6.5 : 8)));
       if (Math.abs(sc - sScroll) < 0.15) sScroll = sc;
     }
 
@@ -329,10 +345,9 @@
     let tailStrength = oAlpha * 0.85;
 
     if (returningTop) {
-      // плавный возврат ВМЕСТЕ с пользователем по короткой прямой дуге прямо на орбиту
       const u = clamp(1 - sc / retStartScroll, 0, 1);
       const eu = easeInOutCubic(u);
-      const arc = Math.sin(Math.PI * eu) * (S.mobile ? 26 : 60);
+      const arc = Math.sin(Math.PI * eu) * (S.mobile ? 22 : 56);
       tx = lerp(retStartX, ox, eu) - arc;
       ty = lerp(retStartY, oBaseY, eu);
       b = 1 - eu;
@@ -342,18 +357,17 @@
       if (sc <= 4 || u >= 0.996) {
         returningTop = false;
         sScroll = 0;
-        scrollVel = 0;
         clearTimeout(returnTimer);
       }
     } else {
-      /* — сход с орбиты только после порога прокрутки (при лёгком скролле остаётся на кольце) — */
-      b = smooth(S.heroH * 0.14, S.heroH * 0.68, sScroll);
+      // b считаем по реальному sc — при резком скролле вниз спутник сразу сходит с орбиты и не улетает за верх экрана
+      b = smooth(S.heroH * 0.14, S.heroH * 0.68, sc);
       if (b > 0) {
         const P = pathAt(sScroll);
         const fx = clamp(P.x + Math.cos(time * 0.85) * 2.5, 26, S.W - 26);
         const fy = clamp(P.y + Math.sin(time * 1.25) * 3, 30, S.H - 30);
         tx = lerp(ox, fx, b);
-        ty = lerp(oy, fy, b);
+        ty = Math.max(28, lerp(oy, fy, b));
         alpha = lerp(oAlpha, 1, smooth(0, 0.45, b));
         scale = lerp(oScale, 1.04, b);
         tailStrength = lerp(oAlpha * 0.85, 1, smooth(0, 0.45, b));
@@ -362,53 +376,69 @@
 
     if (!dispInit) {
       dispX = tx; dispY = ty; angleDisp = oAng; dispInit = true;
-      resetTail(dispX, dispY);
+      resetTail();
     }
     const prevX = dispX, prevY = dispY;
-    const posK = returningTop ? (1 - Math.exp(-dt * 11)) : lerp(1, 1 - Math.exp(-dt * 7.5), b);
-    dispX += (tx - dispX) * posK;
-    dispY += (ty - dispY) * posK;
+    const posK = returningTop ? (1 - Math.exp(-dt * 10)) : lerp(1, 1 - Math.exp(-dt * (S.mobile ? 6.5 : 7.5)), b);
+    let stepX = (tx - dispX) * posK;
+    let stepY = (ty - dispY) * posK;
+    // ограничиваем пиковую скорость в полёте, чтобы при резком рывке скролла на телефоне спутник не дёргался
+    if (b > 0.15 || returningTop) {
+      const maxStep = (S.mobile ? 750 : 1200) * dt;
+      const stepD = Math.hypot(stepX, stepY);
+      if (stepD > maxStep) { stepX = (stepX / stepD) * maxStep; stepY = (stepY / stepD) * maxStep; }
+    }
+    dispX += stepX;
+    dispY += stepY;
 
-    /* — эластичный цельный светящийся короткий хвост — */
-    updateTail(dt, dispX, dispY);
+    const totalScale = scale * S.baseScale;
+    /* — локальный эластичный хвост (в одном GPU-слое с головой — не может оторваться) — */
+    updateTail(dt, (dispX - prevX) / totalScale, (dispY - prevY) / totalScale);
 
-    // выравниваем 3 антенны строго вдоль эластичного хвоста — всегда 100% в одном направлении
+    // выравниваем 3 антенны строго вдоль начала локального хвоста (с ограничением угловой скорости)
     const ref = tailNodes[2];
-    const tdx = dispX - ref.x, tdy = dispY - ref.y;
+    const tdx = -ref.x, tdy = -ref.y;
     if ((b > 0.05 || returningTop) && Math.hypot(tdx, tdy) > 1.5) {
       flightAng = Math.atan2(tdy, tdx);
     }
     const targetAng = returningTop
       ? lerpAngle(flightAng, oAng, smooth(0.82, 1, 1 - b))
       : (b > 0 ? lerpAngle(oAng, flightAng, smooth(0, 0.22, b)) : oAng);
-    const angK = lerp(1, 1 - Math.exp(-dt * 14), returningTop ? Math.max(0.4, b) : b);
-    angleDisp = lerpAngle(angleDisp, targetAng, angK);
+    const angK = lerp(1, 1 - Math.exp(-dt * 11), returningTop ? Math.max(0.4, b) : b);
+    let dAng = wrapAngle(targetAng - angleDisp) * angK;
+    if (b > 0.15) {
+      const maxTurn = 6.5 * dt;
+      dAng = clamp(dAng, -maxTurn, maxTurn);
+    }
+    angleDisp = wrapAngle(angleDisp + dAng);
 
     // ближняя дуга (s >= 0) — поверх логотипа и кольца (z=6), дальняя (s < 0) — за логотипом (z=2)
     const z = returningTop || b > 0.15 || s >= 0 ? '6' : '2';
-    if (z !== satZ) {
-      sat.style.zIndex = z;
-      trailEl.style.zIndex = z === '6' ? '5' : '2';
-      satZ = z;
-    }
-    sat.style.transform =
-      `translate3d(${(dispX - SAT_HX).toFixed(2)}px,${(dispY - SAT_HY).toFixed(2)}px,0) rotate(${angleDisp.toFixed(4)}rad) scale(${(scale * S.baseScale).toFixed(3)})`;
+    if (z !== satZ) { sat.style.zIndex = z; satZ = z; }
+    sat.style.transform = `translate3d(${dispX.toFixed(2)}px,${dispY.toFixed(2)}px,0) scale(${totalScale.toFixed(3)})`;
     sat.style.opacity = alpha.toFixed(3);
+    satSvg.style.transform = `rotate(${angleDisp.toFixed(4)}rad)`;
 
     drawTail(reduceMotion ? 0 : tailStrength, angleDisp);
 
-    /* — студия — */
+    /* — студия: плавное непрерывное перетекание золотого света между карточками — */
     const st = S.studio;
     if (sc > st.top - S.H && sc < st.top + st.pinLen + S.H) {
-      const q = (sc - st.top) / st.pinLen;
-      const idx = q < -0.12 ? -1 : clamp(Math.floor(q * spaceCards.length), 0, spaceCards.length - 1);
-      if (idx !== activeStudio) {
-        spaceCards.forEach((el, i) => el.classList.toggle('is-active', i === idx));
-        activeStudio = idx;
+      const q = clamp((sc - st.top) / st.pinLen, -0.5, 1.5);
+      if (Math.abs(q - lastStudioQ) > 0.002) {
+        lastStudioQ = q;
+        const enter = smooth(st.top - S.H * 0.5, st.top - S.H * 0.05, sc);
+        const focus = clamp(q, 0, 1) * (spaceCards.length - 1);
+        spaceCards.forEach((el, i) => {
+          const dist = Math.abs(focus - i);
+          const g = enter * Math.pow(Math.max(0, 1 - dist / 1.15), 1.5);
+          el.style.setProperty('--glow', g.toFixed(3));
+          el.classList.toggle('is-active', dist < 0.55 && enter > 0.35);
+        });
       }
     }
 
-    /* — галерея артистов — */
+    /* — галерея артистов: плавное непрерывное освещение при прокрутке фото — */
     const ar = S.art;
     if (sc > ar.top - S.H * 1.2 && sc < ar.top + ar.pinLen + S.H * 1.2) {
       const T = ar.pinLen > 0 ? (clamp(sc - ar.top, 0, ar.pinLen) / ar.pinLen) * ar.maxT : 0;
@@ -420,9 +450,11 @@
           const center = ar.padL + i * ar.step + ar.cardW / 2 - T;
           const d = clamp((center - half) / half, -1.6, 1.6);
           const ad = Math.abs(d);
+          const g = Math.pow(Math.max(0, 1 - ad / 1.05), 1.55);
           el.style.transform =
             `perspective(1100px) rotateY(${(-d * 16).toFixed(2)}deg) translateZ(${(-ad * 70).toFixed(1)}px) scale(${(1 - Math.min(ad, 1) * 0.06).toFixed(3)})`;
-          el.classList.toggle('is-center', ad < 0.25);
+          el.style.setProperty('--glow', g.toFixed(3));
+          el.classList.toggle('is-center', ad < 0.35);
         });
         const idx = Math.round(T / ar.step);
         artPrev.disabled = idx <= 0;
@@ -433,40 +465,48 @@
     requestAnimationFrame(frame);
   }
 
-  function updateTail(dt, hx, hy) {
-    // при резком скачке координат (ресайз) не тянем хвост через весь экран
-    if (Math.hypot(hx - tailNodes[0].x, hy - tailNodes[0].y) > 220) {
-      resetTail(hx, hy);
-      return;
-    }
-    tailNodes[0].x = hx;
-    tailNodes[0].y = hy;
+  function updateTail(dt, dx, dy) {
+    // ограничиваем импульс за кадр, чтобы даже при мгновенном рывке хвост оставался плавным
+    const md = Math.hypot(dx, dy);
+    if (md > 22) { dx = (dx / md) * 22; dy = (dy / md) * 22; }
+    tailNodes[0].x = 0;
+    tailNodes[0].y = 0;
     const follow = 1 - Math.exp(-dt * 15);
-    const maxSeg = 4.6 * S.baseScale; // короткий эластичный шлейф (~50px макс.)
+    const maxSeg = 4.6; // локальная макс. длина ≈ 41px (в масштабе спутника)
     for (let i = 1; i < TAIL_N; i++) {
       const prev = tailNodes[i - 1], cur = tailNodes[i];
+      cur.x -= dx;
+      cur.y -= dy;
       cur.x += (prev.x - cur.x) * follow;
       cur.y += (prev.y - cur.y) * follow;
-      const dx = cur.x - prev.x, dy = cur.y - prev.y;
-      const d = Math.hypot(dx, dy);
+      const sx = cur.x - prev.x, sy = cur.y - prev.y;
+      const d = Math.hypot(sx, sy);
       if (d > maxSeg) {
-        cur.x = prev.x + (dx / d) * maxSeg;
-        cur.y = prev.y + (dy / d) * maxSeg;
+        cur.x = prev.x + (sx / d) * maxSeg;
+        cur.y = prev.y + (sy / d) * maxSeg;
       }
     }
   }
 
+  function buildRibbonPath(curve, cum, nx, ny, L, hw) {
+    const m = curve.length;
+    let d = '';
+    for (let k = 0; k < m; k++) {
+      const w = hw * Math.pow(1 - cum[k] / L, 1.35);
+      d += (k === 0 ? 'M' : 'L') + (curve[k].x + nx[k] * w).toFixed(1) + ' ' + (curve[k].y + ny[k] * w).toFixed(1);
+    }
+    for (let k = m - 1; k >= 0; k--) {
+      const w = hw * Math.pow(1 - cum[k] / L, 1.35);
+      d += 'L' + (curve[k].x - nx[k] * w).toFixed(1) + ' ' + (curve[k].y - ny[k] * w).toFixed(1);
+    }
+    return d + 'Z';
+  }
+
   function drawTail(strength, ang) {
-    const ctx = trailCtx;
     if (strength <= 0.01) {
-      if (trailWasDrawn) {
-        ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
-        ctx.clearRect(0, 0, S.W, S.H);
-        trailWasDrawn = false;
-      }
+      tailSvg.style.opacity = '0';
       return;
     }
-    // отбираем узлы и при спокойном парении мягко сохраняем короткий светящийся хвост вдоль антенн
     const pts = [tailNodes[0]];
     let rawLen = 0;
     for (let i = 1; i < TAIL_N; i++) {
@@ -474,7 +514,7 @@
       const d = Math.hypot(p.x - lp.x, p.y - lp.y);
       if (d > 0.6) { pts.push(p); rawLen += d; }
     }
-    const minLen = 28 * S.baseScale;
+    const minLen = 26;
     if (rawLen < minLen) {
       const addLen = minLen - rawLen;
       const last = pts[pts.length - 1];
@@ -483,9 +523,9 @@
       pts.push({ x: last.x + bx * addLen, y: last.y + by * addLen });
     }
 
-    // гладкий Catmull-Rom сплайн (без граней и изломов)
+    // гладкий Catmull-Rom сплайн без граней
     const curve = [];
-    const sub = 4;
+    const sub = 3;
     const n = pts.length;
     for (let i = 0; i < n - 1; i++) {
       const p0 = pts[Math.max(0, i - 1)];
@@ -502,20 +542,13 @@
     }
     curve.push({ x: pts[n - 1].x, y: pts[n - 1].y });
 
-    // длина дуги
     const m = curve.length;
     const cum = new Array(m);
     cum[0] = 0;
     for (let k = 1; k < m; k++) cum[k] = cum[k - 1] + Math.hypot(curve[k].x - curve[k - 1].x, curve[k].y - curve[k - 1].y);
     const L = cum[m - 1];
-    const vis = strength * smooth(4, 18, L);
+    if (L < 2) { tailSvg.style.opacity = '0'; return; }
 
-    ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
-    ctx.clearRect(0, 0, S.W, S.H);
-    if (vis <= 0.01) { trailWasDrawn = false; return; }
-    trailWasDrawn = true;
-
-    // нормали вдоль кривой для цельной сужающейся ленты
     const nx = new Array(m), ny = new Array(m);
     let lnx = 0, lny = 1;
     for (let k = 0; k < m; k++) {
@@ -525,36 +558,13 @@
       nx[k] = lnx; ny[k] = lny;
     }
 
-    const head = curve[0], tip = curve[m - 1];
-    if (Math.hypot(tip.x - head.x, tip.y - head.y) < 1) { trailWasDrawn = false; return; }
-
-    // один цельный светящийся хвост: мягкий золотой ореол + яркое ядро, сходящее на нет
-    const layers = [
-      { hw: 9.5 * S.baseScale, stops: [[0, `rgba(230,190,106,${(0.32 * vis).toFixed(3)})`], [0.42, `rgba(230,190,106,${(0.11 * vis).toFixed(3)})`], [1, 'rgba(230,190,106,0)']] },
-      { hw: 4.5 * S.baseScale, stops: [[0, `rgba(252,225,156,${(0.60 * vis).toFixed(3)})`], [0.45, `rgba(230,190,106,${(0.20 * vis).toFixed(3)})`], [1, 'rgba(230,190,106,0)']] },
-      { hw: 2.0 * S.baseScale, stops: [[0, `rgba(255,252,240,${(0.98 * vis).toFixed(3)})`], [0.32, `rgba(252,225,156,${(0.65 * vis).toFixed(3)})`], [0.72, `rgba(230,190,106,${(0.14 * vis).toFixed(3)})`], [1, 'rgba(230,190,106,0)']] },
-    ];
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const lay of layers) {
-      ctx.beginPath();
-      for (let k = 0; k < m; k++) {
-        const w = lay.hw * Math.pow(1 - cum[k] / L, 1.35);
-        const px = curve[k].x + nx[k] * w, py = curve[k].y + ny[k] * w;
-        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      for (let k = m - 1; k >= 0; k--) {
-        const w = lay.hw * Math.pow(1 - cum[k] / L, 1.35);
-        ctx.lineTo(curve[k].x - nx[k] * w, curve[k].y - ny[k] * w);
-      }
-      ctx.closePath();
-      const grad = ctx.createLinearGradient(head.x, head.y, tip.x, tip.y);
-      for (const [stop, col] of lay.stops) grad.addColorStop(stop, col);
-      ctx.fillStyle = grad;
-      ctx.fill();
-    }
-    ctx.restore();
+    const tip = curve[m - 1];
+    const tx2 = tip.x.toFixed(1), ty2 = tip.y.toFixed(1);
+    tailGlowGrad.setAttribute('x2', tx2); tailGlowGrad.setAttribute('y2', ty2);
+    tailCoreGrad.setAttribute('x2', tx2); tailCoreGrad.setAttribute('y2', ty2);
+    tailGlowPath.setAttribute('d', buildRibbonPath(curve, cum, nx, ny, L, 8.2));
+    tailCorePath.setAttribute('d', buildRibbonPath(curve, cum, nx, ny, L, 2.2));
+    tailSvg.style.opacity = strength.toFixed(3);
   }
 
   /* ---------- gallery navigation ---------- */
@@ -920,13 +930,9 @@
     requestAnimationFrame(() => { resizeQueued = false; measure(); });
   }
   window.addEventListener('resize', () => {
-    const w = root.clientWidth, h = window.innerHeight;
-    // на телефонах адресная строка меняет только высоту — не пересобираем всё ради неё
-    if (w === measuredW && Math.abs(h - measuredH) < 140 && S.mobile) {
-      S.H = h;
-      sizeCanvas(trailEl, S.W, S.H);
-      return;
-    }
+    const w = root.clientWidth;
+    // на телефонах адресная строка при быстром скролле постоянно меняет высоту — не пересобираем верстку
+    if (w === measuredW && S.mobile) return;
     queueMeasure();
   });
   window.addEventListener('orientationchange', queueMeasure);
