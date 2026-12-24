@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SPUTNIK PRODUCING — музыкальный лейбл и студия звукозаписи</title>
+  <meta name="description" content="SPUTNIK PRODUCING — музыкальный лейбл и студия звукозаписи: артисты, релизы, студийные сессии.">
+  <meta name="theme-color" content="#040405">
+  <script>document.documentElement.classList.add('js');</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Атмосферный фон -->
+  <div class="bg" aria-hidden="true">
+    <div class="bg__stars"></div>
+    <div class="bg__grain"></div>
+  </div>
+
+  <!-- Единственный элемент интерфейса сверху — индикатор прогресса -->
+  <div class="progress" aria-hidden="true"><span class="progress__bar"></span></div>
+
+  <!-- След и 2D-спутник (позиционируются скриптом) -->
+  <canvas class="trail" aria-hidden="true"></canvas>
+  <div class="sat" aria-hidden="true">
+    <span class="sat__aura"></span>
+    <svg class="sat__svg" viewBox="-34 -14 48 28" width="48" height="28">
+      <defs>
+        <radialGradient id="satHead" cx="38%" cy="32%" r="72%">
+          <stop offset="0" stop-color="#FFFFFF"/>
+          <stop offset=".32" stop-color="#FCE19C"/>
+          <stop offset=".78" stop-color="#C39545"/>
+          <stop offset="1" stop-color="#6B4E1F"/>
+        </radialGradient>
+        <linearGradient id="satLeg" gradientUnits="userSpaceOnUse" x1="-31" y1="0" x2="-4" y2="0">
+          <stop offset="0" stop-color="#FCE19C" stop-opacity="0"/>
+          <stop offset=".5" stop-color="#FCE19C" stop-opacity=".6"/>
+          <stop offset="1" stop-color="#FFF6DE" stop-opacity="1"/>
+        </linearGradient>
+      </defs>
+      <g stroke="url(#satLeg)" stroke-width="1.15" stroke-linecap="round" fill="none">
+        <line x1="-5" y1="-4.5" x2="-27" y2="-10"/>
+        <line x1="-8" y1="0" x2="-31" y2="0"/>
+        <line x1="-5" y1="4.5" x2="-27" y2="10"/>
+      </g>
+      <circle r="9" fill="url(#satHead)"/>
+      <line x1="0" y1="-8.7" x2="0" y2="8.7" stroke="#5A3F16" stroke-opacity=".65" stroke-width=".85"/>
+      <circle r="8.6" fill="none" stroke="#FFF6DE" stroke-opacity=".55" stroke-width=".5"/>
+      <circle cx="-3" cy="-3.2" r="2" fill="#FFFFFF" opacity=".85"/>
+    </svg>
+  </div>
+
+  <main>
+    <!-- 1. ГЛАВНЫЙ ЭКРАН -->
+    <section class="hero" id="top" aria-label="SPUTNIK PRODUCING">
+      <canvas class="ring ring--back" aria-hidden="true"></canvas>
+      <div class="logo">
+        <h1 class="logo__mark">
+          <span class="logo__word">SPUTNIK</span>
+          <span class="logo__sub">PRODUCING</span>
+        </h1>
+      </div>
+      <canvas class="ring ring--front" aria-hidden="true"></canvas>
+      <p class="hero__caption"><span>Музыкальный лейбл</span><i aria-hidden="true">•</i><span>Студия звукозаписи</span></p>
+    </section>
+
+    <!-- 2. СТУДИЯ -->
+    <section class="studio" id="studio" aria-labelledby="studio-title">
+      <div class="studio__sticky">
+        <header class="studio__head reveal">
+          <div>
+            <p class="eyebrow">Студия звукозаписи</p>
+            <h2 class="h2" id="studio-title">Где рождается <span class="gold">звук Sputnik</span></h2>
+          </div>
+          <p class="lead">Три пространства, настроенные под одну задачу — чтобы идея артиста звучала так же тепло, как в момент, когда она появилась.</p>
+        </header>
+
+        <div class="studio__grid">
+          <article class="space-card glass">
+            <div class="ph" style="--gx:30%;--gy:25%"><span class="ph__label">ФОТО 1</span></div>
+            <div class="space-card__body">
+              <h3 class="space-card__title">Вокальная кабина</h3>
+              <p class="space-card__text">Акустически изолированная кабина с мягким светом и ламповыми микрофонами для чистого, близкого вокала.</p>
+              <ul class="tags"><li>Neumann U47</li><li>UA 1176</li><li>RT60 0,3 с</li></ul>
+            </div>
+          </article>
+          <article class="space-card glass">
+            <div class="ph" style="--gx:70%;--gy:30%"><span class="ph__label">ФОТО 2</span></div>
+            <div class="space-card__body">
+              <h3 class="space-card__title">Сведение и мастеринг</h3>
+              <p class="space-card__text">Контрольная комната с точным мониторингом и аналоговой цепью. Готовим мастер для стриминга и винила.</p>
+              <ul class="tags"><li>SSL</li><li>Barefoot</li><li>Dolby Atmos</li></ul>
+            </div>
+          </article>
+          <article class="space-card glass">
+            <div class="ph" style="--gx:45%;--gy:70%"><span class="ph__label">ФОТО 3</span></div>
+            <div class="space-card__body">
+              <h3 class="space-card__title">Зал живых инструментов</h3>
+              <p class="space-card__text">Просторный зал с естественной реверберацией для барабанов, струнных и живых сессий всей группой.</p>
+              <ul class="tags"><li>60 м²</li><li>Yamaha C3</li><li>Live-сессии</li></ul>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. АРТИСТЫ -->
+    <section class="artists" id="artists" aria-labelledby="artists-title">
+      <div class="artists__sticky">
+        <header class="artists__head reveal">
+          <div>
+            <p class="eyebrow">Артисты лейбла</p>
+            <h2 class="h2" id="artists-title">Резиденты <span class="gold">Sputnik Producing</span></h2>
+          </div>
+          <div class="arrows">
+            <button class="arrow" type="button" data-art="prev" aria-label="Предыдущий артист">←</button>
+            <button class="arrow" type="button" data-art="next" aria-label="Следующий артист">→</button>
+          </div>
+        </header>
+
+        <div class="artists__viewport">
+          <div class="artists__track">
+            <article class="artist-card glass" data-artist="0">
+              <div class="ph" style="--gx:35%;--gy:20%"><span class="ph__label">ФОТО 4</span></div>
+              <div class="artist-card__body">
+                <p class="artist-card__genre">Синти-поп</p>
+                <h3 class="artist-card__name">VEGA</h3>
+                <button class="btn-gold btn-gold--sm" type="button" data-profile="0">Профиль артиста</button>
+              </div>
+            </article>
+            <article class="artist-card glass" data-artist="1">
+              <div class="ph" style="--gx:65%;--gy:25%"><span class="ph__label">ФОТО 5</span></div>
+              <div class="artist-card__body">
+                <p class="artist-card__genre">Инди-поп</p>
+                <h3 class="artist-card__name">Лайка</h3>
+                <button class="btn-gold btn-gold--sm" type="button" data-profile="1">Профиль артиста</button>
+              </div>
+            </article>
+            <article class="artist-card glass" data-artist="2">
+              <div class="ph" style="--gx:40%;--gy:65%"><span class="ph__label">ФОТО 6</span></div>
+              <div class="artist-card__body">
+                <p class="artist-card__genre">Хип-хоп · Битмейкинг</p>
+                <h3 class="artist-card__name">NORD 7</h3>
+                <button class="btn-gold btn-gold--sm" type="button" data-profile="2">Профиль артиста</button>
+              </div>
+            </article>
+            <article class="artist-card glass" data-artist="3">
+              <div class="ph" style="--gx:70%;--gy:60%"><span class="ph__label">ФОТО 7</span></div>
+              <div class="artist-card__body">
+                <p class="artist-card__genre">Соул · R&amp;B</p>
+                <h3 class="artist-card__name">Марк Зенит</h3>
+                <button class="btn-gold btn-gold--sm" type="button" data-profile="3">Профиль артиста</button>
+              </div>
+            </article>
+            <article class="artist-card glass" data-artist="4">
+              <div class="ph" style="--gx:50%;--gy:30%"><span class="ph__label">ФОТО 8</span></div>
+              <div class="artist-card__body">
+                <p class="artist-card__genre">Электроника · Дуэт</p>
+                <h3 class="artist-card__name">ORBITA</h3>
+                <button class="btn-gold btn-gold--sm" type="button" data-profile="4">Профиль артиста</button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. РЕЛИЗЫ И БЭКСТЕЙДЖ -->
+    <section class="releases" id="releases" aria-labelledby="releases-title">
+      <header class="releases__head reveal">
+        <p class="eyebrow eyebrow--center">Релизы и бэкстейдж</p>
+        <h2 class="h2" id="releases-title">Релизы и <span class="gold">студийные сессии</span></h2>
+        <div class="mode-switch" role="tablist" aria-label="Режим просмотра">
+          <span class="mode-switch__pill" aria-hidden="true"></span>
+          <button type="button" role="tab" class="is-active" aria-selected="true" aria-controls="panel-orbit" data-mode="orbit">Слайдер-орбита</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="panel-atmo" data-mode="atmo">Атмосфера студии</button>
+        </div>
+      </header>
+
+      <div class="releases__panels">
+        <!-- Режим 1: Слайдер-орбита -->
+        <div class="panel is-active" id="panel-orbit" role="tabpanel">
+          <div class="rel-stage" tabindex="0" aria-roledescription="карусель" aria-label="Релизы">
+            <div class="rel-orbit" aria-hidden="true"></div>
+            <article class="rel-card glass">
+              <div class="ph ph--square" style="--gx:30%;--gy:30%"><span class="ph__label">ФОТО 9</span></div>
+              <div class="rel-card__body">
+                <p class="rel-card__type">Альбом · 2026</p>
+                <h3 class="rel-card__title">Нулевая гравитация</h3>
+                <p class="rel-card__artist">VEGA</p>
+              </div>
+            </article>
+            <article class="rel-card glass">
+              <div class="ph ph--square" style="--gx:70%;--gy:25%"><span class="ph__label">ФОТО 10</span></div>
+              <div class="rel-card__body">
+                <p class="rel-card__type">Сингл · 2026</p>
+                <h3 class="rel-card__title">Позывной</h3>
+                <p class="rel-card__artist">NORD 7</p>
+              </div>
+            </article>
+            <article class="rel-card glass">
+              <div class="ph ph--square" style="--gx:45%;--gy:70%"><span class="ph__label">ФОТО 11</span></div>
+              <div class="rel-card__body">
+                <p class="rel-card__type">EP · 2026</p>
+                <h3 class="rel-card__title">Тёплый аналог</h3>
+                <p class="rel-card__artist">Марк Зенит</p>
+              </div>
+            </article>
+            <article class="rel-card glass">
+              <div class="ph ph--square" style="--gx:25%;--gy:65%"><span class="ph__label">ФОТО 12</span></div>
+              <div class="rel-card__body">
+                <p class="rel-card__type">Сингл · 2025</p>
+                <h3 class="rel-card__title">Первая космическая</h3>
+                <p class="rel-card__artist">ORBITA</p>
+              </div>
+            </article>
+            <article class="rel-card glass">
+              <div class="ph ph--square" style="--gx:60%;--gy:40%"><span class="ph__label">ФОТО 13</span></div>
+              <div class="rel-card__body">
+                <p class="rel-card__type">Альбом · 2025</p>
+                <h3 class="rel-card__title">Белая Лайка</h3>
+                <p class="rel-card__artist">Лайка</p>
+              </div>
+            </article>
+          </div>
+          <div class="controls">
+            <button class="arrow" type="button" data-rel="prev" aria-label="Предыдущий релиз">←</button>
+            <div class="dots" data-dots="rel"></div>
+            <button class="arrow" type="button" data-rel="next" aria-label="Следующий релиз">→</button>
+          </div>
+        </div>
+
+        <!-- Режим 2: Атмосфера студии -->
+        <div class="panel" id="panel-atmo" role="tabpanel">
+          <div class="atmo">
+            <div class="atmo__stage" tabindex="0" aria-roledescription="слайдер" aria-label="Атмосфера студии">
+              <article class="atmo-slide is-current">
+                <div class="ph ph--full" style="--gx:30%;--gy:35%"><span class="ph__label">ФОТО 14</span></div>
+                <div class="atmo-slide__veil"></div>
+                <div class="portal" aria-hidden="true"></div>
+                <div class="atmo-slide__content">
+                  <p class="eyebrow">Портал I</p>
+                  <h3 class="atmo-slide__title">Ночные сессии</h3>
+                  <p class="atmo-slide__text">Тёплый свет, тишина города и запись, которая начинается после полуночи.</p>
+                </div>
+              </article>
+              <article class="atmo-slide">
+                <div class="ph ph--full" style="--gx:70%;--gy:30%"><span class="ph__label">ФОТО 15</span></div>
+                <div class="atmo-slide__veil"></div>
+                <div class="portal" aria-hidden="true"></div>
+                <div class="atmo-slide__content">
+                  <p class="eyebrow">Портал II</p>
+                  <h3 class="atmo-slide__title">Аналоговое тепло</h3>
+                  <p class="atmo-slide__text">Лампы, ленты и винтажные компрессоры — характер, который не повторить плагином.</p>
+                </div>
+              </article>
+              <article class="atmo-slide">
+                <div class="ph ph--full" style="--gx:45%;--gy:70%"><span class="ph__label">ФОТО 16</span></div>
+                <div class="atmo-slide__veil"></div>
+                <div class="portal" aria-hidden="true"></div>
+                <div class="atmo-slide__content">
+                  <p class="eyebrow">Портал III</p>
+                  <h3 class="atmo-slide__title">Живой зал</h3>
+                  <p class="atmo-slide__text">Барабаны, струнные и голоса в одном пространстве. Пишем одним дублем, всей группой.</p>
+                </div>
+              </article>
+              <article class="atmo-slide">
+                <div class="ph ph--full" style="--gx:60%;--gy:45%"><span class="ph__label">ФОТО 17</span></div>
+                <div class="atmo-slide__veil"></div>
+                <div class="portal" aria-hidden="true"></div>
+                <div class="atmo-slide__content">
+                  <p class="eyebrow">Портал IV</p>
+                  <h3 class="atmo-slide__title">Финальный мастер</h3>
+                  <p class="atmo-slide__text">Последние штрихи перед тем, как трек выходит на орбиту.</p>
+                </div>
+              </article>
+              <svg class="atmo__wave" aria-hidden="true" preserveAspectRatio="none"><path d=""/></svg>
+            </div>
+            <div class="controls">
+              <button class="arrow" type="button" data-atmo="prev" aria-label="Предыдущий слайд">←</button>
+              <div class="dots" data-dots="atmo"></div>
+              <button class="arrow" type="button" data-atmo="next" aria-label="Следующий слайд">→</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p class="footer__brand">SPUTNIK PRODUCING <i aria-hidden="true">•</i> Music Label</p>
+    <button class="btn-gold to-top" type="button">↑ В начало</button>
+    <p class="footer__copy">© 2026</p>
+  </footer>
+
+  <!-- Оверлей профиля артиста: «занавес-линза» -->
+  <div class="lens" aria-hidden="true"></div>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-name" aria-hidden="true">
+    <button class="modal__close" type="button" aria-label="Закрыть профиль">✕</button>
+    <div class="modal__content">
+      <div class="modal__photo ph ph--full"><span class="ph__label" data-m="photo">ФОТО 4</span></div>
+      <div class="modal__info">
+        <p class="eyebrow" data-m="genre">Синти-поп</p>
+        <h2 class="modal__name" id="modal-name" data-m="name">VEGA</h2>
+        <p class="modal__bio" data-m="bio"></p>
+        <dl class="modal__stats">
+          <div><dt>Слушателей в месяц</dt><dd data-m="listeners"></dd></div>
+          <div><dt>Релизов</dt><dd data-m="releases"></dd></div>
+          <div><dt>На лейбле с</dt><dd data-m="since"></dd></div>
+        </dl>
+        <h3 class="modal__sub">Популярные треки</h3>
+        <ol class="modal__tracks" data-m="tracks"></ol>
+      </div>
+    </div>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>
