@@ -114,7 +114,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   z-index: 6;
   pointer-events: none;
   opacity: 0;
-  will-change: transform, opacity;
+  will-change: transform;
 }
 .sat__tail {
   position: absolute;
@@ -125,7 +125,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   overflow: visible;
   pointer-events: none;
   transform-origin: 52px 14px;
-  will-change: transform, opacity;
 }
 .sat__svg {
   position: absolute;
@@ -136,7 +135,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   display: block;
   overflow: visible;
   transform-origin: 34px 14px;
-  will-change: transform;
 }
 .sat__aura {
   position: absolute;
@@ -435,7 +433,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   padding: 12px;
   opacity: .66;
   contain: layout style;
-  will-change: transform, opacity;
 }
 .card-glow {
   position: absolute;
@@ -448,7 +445,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
     0 18px 54px -16px rgba(var(--gold-rgb), .44),
     inset 0 0 34px rgba(var(--gold-rgb), .07);
   opacity: 0;
-  will-change: opacity;
 }
 .space-card .ph { height: clamp(140px, 32vh, 340px); }
 .space-card__body { padding: 16px 8px 6px; }
@@ -500,7 +496,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   width: var(--cardW);
   padding: 12px;
   contain: layout style;
-  will-change: transform;
 }
 .artist-card .ph { height: clamp(200px, 40vh, 440px); }
 .artist-card__body { padding: 16px 8px 6px; }
@@ -867,13 +862,24 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .h2 { font-size: clamp(27px, 8vw, 40px); }
   .eyebrow { font-size: 11px; margin-bottom: 10px; }
   .arrow { width: 46px; height: 46px; font-size: 17px; }
-  /* убираем тяжёлые GPU-фильтры (feTurbulence, backdrop-filter, drop-shadow) для 60 FPS на смартфонах */
-  .bg__grain { display: none; }
+  /* мобильная оптимизация: убираем лишние GPU-слои, тяжёлые blur-тени и фильтры для 60 FPS при резком скролле */
+  .bg__grain, .bg__stars { display: none; }
   .glass {
     background: linear-gradient(160deg, rgba(28, 24, 19, .9), rgba(11, 10, 9, .94));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
   }
+  .card-glow {
+    box-shadow:
+      0 0 0 1px rgba(var(--gold2-rgb), .22),
+      0 0 22px -4px rgba(var(--gold-rgb), .38),
+      inset 0 0 18px rgba(var(--gold-rgb), .07);
+  }
+  .rel-card { will-change: auto; }
+  .rel-card.is-active { box-shadow: 0 0 0 1px rgba(var(--gold2-rgb), .24), 0 14px 32px -12px rgba(var(--gold-rgb), .45); }
+  .atmo__stage { box-shadow: 0 0 28px -12px rgba(var(--gold-rgb), .3); }
+  .atmo-slide.is-current .ph, .atmo-slide.is-incoming .ph { will-change: auto; }
   .arrow, .mode-switch, .modal__close {
     background: rgba(18, 16, 13, .88);
     -webkit-backdrop-filter: none;

@@ -247,8 +247,8 @@
   function measure() {
     S.W = root.clientWidth;
     S.H = window.innerHeight;
-    S.dpr = Math.min(window.devicePixelRatio || 1, 2);
     S.mobile = S.W < 760;
+    S.dpr = Math.min(window.devicePixelRatio || 1, S.mobile ? 1.5 : 2);
     S.baseScale = S.mobile ? 0.82 : S.W > 1600 ? 1.2 : 1.06;
     measuredW = S.W; measuredH = S.H;
 
@@ -284,6 +284,10 @@
 
     buildPath();
     layoutRel();
+    if (S.mobile) {
+      spaceCards.forEach((el) => { el.style.transform = ''; });
+      artistCards.forEach((el) => { el.style.transform = ''; });
+    }
     lastProgressSc = -1;
     lastStudioQ = -999;
     lastGalleryT = -1;
@@ -303,11 +307,24 @@
   let tailAng = 0;
   let tailStretch = 0.72;
   let satZ = '';
+  let satPosMode = '';               // 'abs' на орбите (0 рассинхрона со скроллом) | 'fix' в полёте
+  let satLastOp = '';
+  let tailLastOp = '';
+  let inFlight = false;              // чёткое состояние: либо на орбите, либо на траектории сайта
+  let flightMix = 0;                 // плавный переход по времени 0 ↔ 1 (никогда не зависает посередине!)
   let lastStudioQ = -999;
   let lastGalleryT = -1;
   let lastArtIdx = -1;
   let returningTop = false;
   let retStartScroll = 1, retStartX = 0, retStartY = 0;
+
+  function setSatMode(mode, sc) {
+    if (satPosMode === mode) return;
+    if (satPosMode === 'abs' && mode === 'fix') dispY -= sc;
+    else if (satPosMode === 'fix' && mode === 'abs') dispY += sc;
+    sat.style.position = mode === 'abs' ? 'absolute' : 'fixed';
+    satPosMode = mode;
+  }
 
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
@@ -317,7 +334,7 @@
     const sc = window.scrollY;
 
     if (!returningTop) {
-      sScroll += (sc - sScroll) * (1 - Math.exp(-dt * (S.mobile ? 7 : 8)));
+      sScroll += (sc - sScroll) * (1 - Math.exp(-dt * (S.mobile ? 5.5 : 8)));
       if (Math.abs(sc - sScroll) < 0.15) sScroll = sc;
     }
 
@@ -337,11 +354,23 @@
     const oAlpha = ringAlpha(orbitT);
     const oScale = 1 + 0.18 * s;      // ближняя дуга заметно выходит на передний план
 
-    let b = 0;
+    // гистерезис схода/возврата на орбиту: при лёгком скролле спутник остаётся на орбите,
+    // при прокрутке глубже 36% экрана — полностью сходит на траекторию сайта и не крутится вне кольца
+    if (!returningTop) {
+      if (!inFlight && sc >= S.heroH * 0.36) inFlight = true;
+      else if (inFlight && sc < S.heroH * 0.24) inFlight = false;
+      const targetMix = inFlight ? 1 : 0;
+      const mixRate = 2.4; // ~0.42 с на полный плавный сход или возврат
+      if (flightMix < targetMix) flightMix = Math.min(1, flightMix + dt * mixRate);
+      else if (flightMix > targetMix) flightMix = Math.max(0, flightMix - dt * mixRate);
+    }
+
+    let b = easeInOutCubic(flightMix);
     let tx = ox, ty = oy, alpha = oAlpha, scale = oScale;
     let tailStrength = oAlpha * 0.85;
 
     if (returningTop) {
+      setSatMode('fix', sc);
       const u = clamp(1 - sc / retStartScroll, 0, 1);
       const eu = easeInOutCubic(u);
       const arc = Math.sin(Math.PI * eu) * (S.mobile ? 22 : 56);
@@ -353,39 +382,46 @@
       tailStrength = lerp(1, oAlpha * 0.85, smooth(0.78, 1, eu));
       if (sc <= 4 || u >= 0.996) {
         returningTop = false;
+        inFlight = false;
+        flightMix = 0;
         sScroll = 0;
         clearTimeout(returnTimer);
       }
+    } else if (flightMix === 0) {
+      // 100% на орбите: position: absolute — движется вместе с кольцом на нативном потоке скролла без лагов
+      setSatMode('abs', sc);
+      tx = ox;
+      ty = oBaseY;
+      b = 0;
     } else {
-      // b считаем по реальному sc — при резком скролле вниз спутник сразу сходит с орбиты и не улетает за верх экрана
-      b = smooth(S.heroH * 0.14, S.heroH * 0.68, sc);
-      if (b > 0) {
-        const P = pathAt(sScroll);
-        const fx = clamp(P.x + Math.cos(time * 0.85) * 2.5, 26, S.W - 26);
-        const fy = clamp(P.y + Math.sin(time * 1.25) * 3, 30, S.H - 30);
-        tx = lerp(ox, fx, b);
-        ty = Math.max(28, lerp(oy, fy, b));
-        alpha = lerp(oAlpha, 1, smooth(0, 0.45, b));
-        scale = lerp(oScale, 1.04, b);
-        tailStrength = lerp(oAlpha * 0.85, 1, smooth(0, 0.45, b));
-      }
+      setSatMode('fix', sc);
+      const P = pathAt(sScroll);
+      const fx = clamp(P.x + Math.cos(time * 0.85) * 2.5, 26, S.W - 26);
+      const fy = clamp(P.y + Math.sin(time * 1.25) * 3, 30, S.H - 30);
+      tx = lerp(ox, fx, b);
+      ty = Math.max(28, lerp(oy, fy, b));
+      alpha = lerp(oAlpha, 1, smooth(0, 0.45, b));
+      scale = lerp(oScale, 1.04, b);
+      tailStrength = lerp(oAlpha * 0.85, 1, smooth(0, 0.45, b));
     }
 
     if (!dispInit) {
       dispX = tx; dispY = ty; angleDisp = oAng; tailAng = oAng; dispInit = true;
     }
     const prevX = dispX, prevY = dispY;
-    const posK = returningTop ? (1 - Math.exp(-dt * 10)) : lerp(1, 1 - Math.exp(-dt * (S.mobile ? 7 : 7.5)), b);
-    let stepX = (tx - dispX) * posK;
-    let stepY = (ty - dispY) * posK;
-    // ограничиваем пиковую скорость в полёте, чтобы при резком рывке скролла на телефоне спутник не дёргался
-    if (b > 0.15 || returningTop) {
-      const maxStep = (S.mobile ? 780 : 1200) * dt;
+    if (satPosMode === 'abs') {
+      dispX = tx;
+      dispY = ty;
+    } else {
+      const posK = returningTop ? (1 - Math.exp(-dt * 10)) : (1 - Math.exp(-dt * (S.mobile ? 6.5 : 7.5)));
+      let stepX = (tx - dispX) * posK;
+      let stepY = (ty - dispY) * posK;
+      const maxStep = (S.mobile ? 760 : 1200) * dt;
       const stepD = Math.hypot(stepX, stepY);
       if (stepD > maxStep) { stepX = (stepX / stepD) * maxStep; stepY = (stepY / stepD) * maxStep; }
+      dispX += stepX;
+      dispY += stepY;
     }
-    dispX += stepX;
-    dispY += stepY;
 
     // плавная ориентация по реальной скорости с ограничением углового рывка
     const instVx = (dispX - prevX) / dt;
@@ -399,16 +435,16 @@
     }
     const targetAng = returningTop
       ? lerpAngle(flightAng, oAng, smooth(0.82, 1, 1 - b))
-      : (b > 0 ? lerpAngle(oAng, flightAng, smooth(0, 0.22, b)) : oAng);
-    const angK = lerp(1, 1 - Math.exp(-dt * 10), returningTop ? Math.max(0.4, b) : b);
+      : (b > 0 ? lerpAngle(oAng, flightAng, smooth(0, 0.25, b)) : oAng);
+    const angK = satPosMode === 'abs' ? 1 : (1 - Math.exp(-dt * 10));
     let dAng = wrapAngle(targetAng - angleDisp) * angK;
-    if (b > 0.15) {
+    if (satPosMode === 'fix' && b > 0.15) {
       const maxTurn = 6 * dt;
       dAng = clamp(dAng, -maxTurn, maxTurn);
     }
     angleDisp = wrapAngle(angleDisp + dAng);
 
-    // эластичный GPU-хвост: мягко отстаёт по углу на поворотах и чуть вытягивается от скорости (0 перерисовок)
+    // эластичный GPU-хвост: мягко отстаёт по углу на поворотах и чуть вытягивается от скорости
     tailAng = lerpAngle(tailAng, angleDisp, 1 - Math.exp(-dt * 8));
     const tailDelta = clamp(wrapAngle(tailAng - angleDisp), -0.24, 0.24);
     tailAng = wrapAngle(angleDisp + tailDelta);
@@ -419,17 +455,19 @@
     const z = returningTop || b > 0.15 || s >= 0 ? '6' : '2';
     if (z !== satZ) { sat.style.zIndex = z; satZ = z; }
     const totalScale = scale * S.baseScale;
-    sat.style.transform = `translate3d(${dispX.toFixed(2)}px,${dispY.toFixed(2)}px,0) scale(${totalScale.toFixed(3)})`;
-    sat.style.opacity = alpha.toFixed(3);
-    satSvg.style.transform = `rotate(${angleDisp.toFixed(4)}rad)`;
-    tailSvg.style.transform = `rotate(${tailAng.toFixed(4)}rad) scaleX(${tailStretch.toFixed(3)})`;
-    tailSvg.style.opacity = (reduceMotion ? 0 : tailStrength).toFixed(3);
+    sat.style.transform = `translate3d(${dispX.toFixed(1)}px,${dispY.toFixed(1)}px,0) scale(${totalScale.toFixed(3)})`;
+    const opStr = alpha.toFixed(2);
+    if (opStr !== satLastOp) { sat.style.opacity = opStr; satLastOp = opStr; }
+    satSvg.style.transform = `rotate(${angleDisp.toFixed(3)}rad)`;
+    tailSvg.style.transform = `rotate(${tailAng.toFixed(3)}rad) scaleX(${tailStretch.toFixed(2)})`;
+    const tOpStr = (reduceMotion ? 0 : tailStrength).toFixed(2);
+    if (tOpStr !== tailLastOp) { tailSvg.style.opacity = tOpStr; tailLastOp = tOpStr; }
 
-    /* — студия: чистый GPU-композитинг (opacity на листовом span + transform, 0 пересчётов стилей детей) — */
+    /* — студия: чистый GPU-композитинг — */
     const st = S.studio;
     if (sc > st.top - S.H && sc < st.top + st.pinLen + S.H) {
       const q = clamp((sc - st.top) / st.pinLen, -0.5, 1.5);
-      if (Math.abs(q - lastStudioQ) > 0.002) {
+      if (Math.abs(q - lastStudioQ) > (S.mobile ? 0.008 : 0.002)) {
         lastStudioQ = q;
         const enter = smooth(st.top - S.H * 0.5, st.top - S.H * 0.05, sc);
         const focus = clamp(q, 0, 1) * (spaceCards.length - 1);
@@ -437,37 +475,32 @@
           const el = spaceCards[i];
           const dist = Math.abs(focus - i);
           const g = enter * Math.pow(Math.max(0, 1 - dist / 1.15), 1.5);
-          spaceGlows[i].style.opacity = g.toFixed(3);
-          el.style.opacity = (0.66 + 0.34 * g).toFixed(3);
-          el.style.transform = S.mobile
-            ? `translate3d(${(4 * g).toFixed(2)}px,0,0)`
-            : `translate3d(0,${(-6 * g).toFixed(2)}px,0)`;
+          spaceGlows[i].style.opacity = g.toFixed(2);
+          el.style.opacity = (0.66 + 0.34 * g).toFixed(2);
+          if (!S.mobile) el.style.transform = `translate3d(0,${(-6 * g).toFixed(1)}px,0)`;
           el.classList.toggle('is-active', dist < 0.55 && enter > 0.35);
         }
       }
     }
 
-    /* — галерея артистов: чистый GPU-композитинг без перерисовки теней и каскада переменных — */
+    /* — галерея артистов: чистый GPU-композитинг — */
     const ar = S.art;
     if (sc > ar.top - S.H * 1.2 && sc < ar.top + ar.pinLen + S.H * 1.2) {
       const T = ar.pinLen > 0 ? (clamp(sc - ar.top, 0, ar.pinLen) / ar.pinLen) * ar.maxT : 0;
-      if (Math.abs(T - lastGalleryT) > 0.1) {
+      if (Math.abs(T - lastGalleryT) > (S.mobile ? 0.5 : 0.1)) {
         lastGalleryT = T;
-        track.style.transform = `translate3d(${(-T).toFixed(2)}px,0,0)`;
+        track.style.transform = `translate3d(${(-T).toFixed(1)}px,0,0)`;
         const half = S.W / 2;
         for (let i = 0; i < artistCards.length; i++) {
-          const el = artistCards[i];
           const center = ar.padL + i * ar.step + ar.cardW / 2 - T;
           const d = clamp((center - half) / half, -1.6, 1.6);
           const ad = Math.abs(d);
           const g = Math.pow(Math.max(0, 1 - ad / 1.05), 1.55);
-          if (S.mobile) {
-            el.style.transform = `scale(${(1 - Math.min(ad, 1) * 0.06).toFixed(3)})`;
-          } else {
-            el.style.transform =
+          if (!S.mobile) {
+            artistCards[i].style.transform =
               `perspective(1100px) rotateY(${(-d * 16).toFixed(2)}deg) translateZ(${(-ad * 70).toFixed(1)}px) scale(${(1 - Math.min(ad, 1) * 0.06).toFixed(3)})`;
           }
-          artistGlows[i].style.opacity = g.toFixed(3);
+          artistGlows[i].style.opacity = g.toFixed(2);
         }
         const idx = Math.round(T / ar.step);
         if (idx !== lastArtIdx) {
@@ -807,7 +840,10 @@
   function cancelReturn() {
     if (!returningTop) return;
     returningTop = false;
-    sScroll = window.scrollY;
+    const sc = window.scrollY;
+    sScroll = sc;
+    inFlight = sc >= S.heroH * 0.36;
+    flightMix = inFlight ? 1 : 0;
     clearTimeout(returnTimer);
   }
   window.addEventListener('wheel', cancelReturn, { passive: true });
@@ -815,7 +851,10 @@
   toTopBtn.addEventListener('click', () => {
     const sc = window.scrollY;
     if (sc <= 10) return;
+    setSatMode('fix', sc);
     returningTop = true;
+    inFlight = false;
+    flightMix = 1;
     retStartScroll = sc;
     retStartX = dispX;
     retStartY = dispY;
