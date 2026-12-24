@@ -58,6 +58,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
+  contain: strict;
+  transform: translateZ(0);
   background:
     radial-gradient(1100px 620px at 50% -8%, rgba(var(--gold-rgb), .09), transparent 62%),
     radial-gradient(900px 640px at 108% 62%, rgba(140, 92, 36, .1), transparent 62%),
@@ -116,12 +118,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 .sat__tail {
   position: absolute;
-  left: -70px;
-  top: -70px;
-  width: 140px;
-  height: 140px;
+  left: -52px;
+  top: -14px;
+  width: 60px;
+  height: 28px;
   overflow: visible;
   pointer-events: none;
+  transform-origin: 52px 14px;
+  will-change: transform, opacity;
 }
 .sat__svg {
   position: absolute;
@@ -132,6 +136,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   display: block;
   overflow: visible;
   transform-origin: 34px 14px;
+  will-change: transform;
 }
 .sat__aura {
   position: absolute;
@@ -426,16 +431,24 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   gap: clamp(14px, 2vw, 28px);
 }
 .space-card {
-  --glow: 0;
+  position: relative;
   padding: 12px;
-  opacity: calc(.64 + .36 * var(--glow));
-  border-color: rgba(252, 225, 156, calc(.18 + .60 * var(--glow)));
-  transform: translateY(calc(-6px * var(--glow)));
+  opacity: .66;
+  contain: layout style;
+  will-change: transform, opacity;
+}
+.card-glow {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 1px solid var(--line-strong);
   box-shadow:
-    0 24px 60px -30px rgba(0, 0, 0, .8),
-    0 0 0 1px rgba(var(--gold2-rgb), calc(.22 * var(--glow))),
-    0 18px 54px -16px rgba(var(--gold-rgb), calc(.44 * var(--glow))),
-    inset 0 0 36px rgba(var(--gold-rgb), calc(.07 * var(--glow)));
+    0 0 0 1px rgba(var(--gold2-rgb), .22),
+    0 18px 54px -16px rgba(var(--gold-rgb), .44),
+    inset 0 0 34px rgba(var(--gold-rgb), .07);
+  opacity: 0;
+  will-change: opacity;
 }
 .space-card .ph { height: clamp(140px, 32vh, 340px); }
 .space-card__body { padding: 16px 8px 6px; }
@@ -482,16 +495,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   touch-action: pan-y;
 }
 .artist-card {
-  --glow: 0;
+  position: relative;
   flex: 0 0 auto;
   width: var(--cardW);
   padding: 12px;
-  border-color: rgba(252, 225, 156, calc(.18 + .60 * var(--glow)));
-  box-shadow:
-    0 24px 60px -30px rgba(0, 0, 0, .8),
-    0 0 0 1px rgba(var(--gold2-rgb), calc(.20 * var(--glow))),
-    0 20px 56px -18px rgba(var(--gold-rgb), calc(.42 * var(--glow))),
-    inset 0 0 32px rgba(var(--gold-rgb), calc(.06 * var(--glow)));
+  contain: layout style;
   will-change: transform;
 }
 .artist-card .ph { height: clamp(200px, 40vh, 440px); }
@@ -668,6 +676,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   inset: -30%;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(var(--gold-rgb), .26), rgba(var(--gold-rgb), .06) 60%, transparent);
+}
+.atmo-slide.is-current .portal::after {
   animation: portalPulse 4.5s ease-in-out infinite;
 }
 @keyframes portalPulse {
@@ -857,12 +867,20 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .h2 { font-size: clamp(27px, 8vw, 40px); }
   .eyebrow { font-size: 11px; margin-bottom: 10px; }
   .arrow { width: 46px; height: 46px; font-size: 17px; }
-  /* лёгкое матовое стекло на мобильных для стабильных 60 FPS при быстром скролле */
+  /* убираем тяжёлые GPU-фильтры (feTurbulence, backdrop-filter, drop-shadow) для 60 FPS на смартфонах */
+  .bg__grain { display: none; }
   .glass {
-    background: linear-gradient(160deg, rgba(28, 24, 19, .88), rgba(11, 10, 9, .92));
+    background: linear-gradient(160deg, rgba(28, 24, 19, .9), rgba(11, 10, 9, .94));
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .arrow, .mode-switch, .modal__close {
+    background: rgba(18, 16, 13, .88);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .portal::before { filter: none; }
+  .sat__aura { animation: none; }
 
   /* Студия: карточки в колонку, фото слева */
   .studio__sticky { gap: 16px; padding-top: 44px; padding-bottom: 20px; }
@@ -874,7 +892,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
     gap: 12px;
     padding: 8px;
     border-radius: 18px;
-    transform: translateX(calc(4px * var(--glow)));
   }
   .space-card .ph { height: clamp(88px, 15svh, 140px); border-radius: 11px; }
   .space-card .ph::after { inset: 6px; }

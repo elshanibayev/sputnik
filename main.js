@@ -33,20 +33,18 @@
   const sat = $('.sat');
   const satSvg = $('.sat__svg');
   const tailSvg = $('.sat__tail');
-  const tailGlowPath = $('.sat__tail-glow');
-  const tailCorePath = $('.sat__tail-core');
-  const tailGlowGrad = $('#tailGlow');
-  const tailCoreGrad = $('#tailCore');
   const progressBar = $('.progress__bar');
 
   const studio = $('.studio');
   const studioSticky = $('.studio__sticky');
   const spaceCards = $$('.space-card');
+  const spaceGlows = spaceCards.map((el) => $('.card-glow', el));
 
   const artists = $('.artists');
   const artistsSticky = $('.artists__sticky');
   const track = $('.artists__track');
   const artistCards = $$('.artist-card');
+  const artistGlows = artistCards.map((el) => $('.card-glow', el));
   const artPrev = $('[data-art="prev"]');
   const artNext = $('[data-art="next"]');
 
@@ -59,7 +57,6 @@
   const RING_PEAK = 0.25;                    // яркая дуга спереди-справа, слева плавно затухает в 0
   const U_RISE0 = 0.08, U_PEAK = 0.34, U_FALL1 = 0.92;
   const RING_DARK = RING_PEAK - U_PEAK * TAU; // центр полностью прозрачного участка
-  const TAIL_N = 10;                         // компактная эластичная цепочка в локальных координатах спутника
 
   const S = {
     W: 0, H: 0, dpr: 1, mobile: false, baseScale: 1,
@@ -287,8 +284,10 @@
 
     buildPath();
     layoutRel();
+    lastProgressSc = -1;
     lastStudioQ = -999;
     lastGalleryT = -1;
+    lastArtIdx = -1;
   }
 
   /* ---------- main loop ---------- */
@@ -296,23 +295,19 @@
   let time = 0;
   let orbitT = RING_PEAK - 0.9;      // старт на восходящей (светлой) части дуги
   let sScroll = window.scrollY;
-  let lastScroll = window.scrollY;
-  let scrollVel = 0;
+  let lastProgressSc = -1;
   let dispX = 0, dispY = 0, dispInit = false;
   let velX = 0, velY = 0;
   let flightAng = Math.PI * 0.35;
   let angleDisp = 0;
+  let tailAng = 0;
+  let tailStretch = 0.72;
   let satZ = '';
   let lastStudioQ = -999;
   let lastGalleryT = -1;
+  let lastArtIdx = -1;
   let returningTop = false;
   let retStartScroll = 1, retStartX = 0, retStartY = 0;
-  // локальные координаты хвоста относительно центра головы (0, 0) — физически не может оторваться
-  const tailNodes = Array.from({ length: TAIL_N }, () => ({ x: 0, y: 0 }));
-
-  function resetTail() {
-    for (let i = 0; i < TAIL_N; i++) { tailNodes[i].x = 0; tailNodes[i].y = 0; }
-  }
 
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
@@ -320,14 +315,16 @@
     time += dt;
 
     const sc = window.scrollY;
-    lastScroll = sc;
 
     if (!returningTop) {
-      sScroll += (sc - sScroll) * (1 - Math.exp(-dt * (S.mobile ? 6.5 : 8)));
+      sScroll += (sc - sScroll) * (1 - Math.exp(-dt * (S.mobile ? 7 : 8)));
       if (Math.abs(sc - sScroll) < 0.15) sScroll = sc;
     }
 
-    progressBar.style.transform = `scaleX(${clamp(sc / S.maxScroll, 0, 1).toFixed(4)})`;
+    if (sc !== lastProgressSc) {
+      lastProgressSc = sc;
+      progressBar.style.transform = `scaleX(${clamp(sc / S.maxScroll, 0, 1).toFixed(4)})`;
+    }
 
     /* — орбита — */
     orbitT += dt * (reduceMotion ? ORBIT_SPEED * 0.4 : ORBIT_SPEED);
@@ -375,53 +372,60 @@
     }
 
     if (!dispInit) {
-      dispX = tx; dispY = ty; angleDisp = oAng; dispInit = true;
-      resetTail();
+      dispX = tx; dispY = ty; angleDisp = oAng; tailAng = oAng; dispInit = true;
     }
     const prevX = dispX, prevY = dispY;
-    const posK = returningTop ? (1 - Math.exp(-dt * 10)) : lerp(1, 1 - Math.exp(-dt * (S.mobile ? 6.5 : 7.5)), b);
+    const posK = returningTop ? (1 - Math.exp(-dt * 10)) : lerp(1, 1 - Math.exp(-dt * (S.mobile ? 7 : 7.5)), b);
     let stepX = (tx - dispX) * posK;
     let stepY = (ty - dispY) * posK;
     // ограничиваем пиковую скорость в полёте, чтобы при резком рывке скролла на телефоне спутник не дёргался
     if (b > 0.15 || returningTop) {
-      const maxStep = (S.mobile ? 750 : 1200) * dt;
+      const maxStep = (S.mobile ? 780 : 1200) * dt;
       const stepD = Math.hypot(stepX, stepY);
       if (stepD > maxStep) { stepX = (stepX / stepD) * maxStep; stepY = (stepY / stepD) * maxStep; }
     }
     dispX += stepX;
     dispY += stepY;
 
-    const totalScale = scale * S.baseScale;
-    /* — локальный эластичный хвост (в одном GPU-слое с головой — не может оторваться) — */
-    updateTail(dt, (dispX - prevX) / totalScale, (dispY - prevY) / totalScale);
-
-    // выравниваем 3 антенны строго вдоль начала локального хвоста (с ограничением угловой скорости)
-    const ref = tailNodes[2];
-    const tdx = -ref.x, tdy = -ref.y;
-    if ((b > 0.05 || returningTop) && Math.hypot(tdx, tdy) > 1.5) {
-      flightAng = Math.atan2(tdy, tdx);
+    // плавная ориентация по реальной скорости с ограничением углового рывка
+    const instVx = (dispX - prevX) / dt;
+    const instVy = (dispY - prevY) / dt;
+    const vk = 1 - Math.exp(-dt * 10);
+    velX += (instVx - velX) * vk;
+    velY += (instVy - velY) * vk;
+    const speed = Math.hypot(velX, velY);
+    if ((b > 0.05 || returningTop) && speed > 22) {
+      flightAng = Math.atan2(velY, velX);
     }
     const targetAng = returningTop
       ? lerpAngle(flightAng, oAng, smooth(0.82, 1, 1 - b))
       : (b > 0 ? lerpAngle(oAng, flightAng, smooth(0, 0.22, b)) : oAng);
-    const angK = lerp(1, 1 - Math.exp(-dt * 11), returningTop ? Math.max(0.4, b) : b);
+    const angK = lerp(1, 1 - Math.exp(-dt * 10), returningTop ? Math.max(0.4, b) : b);
     let dAng = wrapAngle(targetAng - angleDisp) * angK;
     if (b > 0.15) {
-      const maxTurn = 6.5 * dt;
+      const maxTurn = 6 * dt;
       dAng = clamp(dAng, -maxTurn, maxTurn);
     }
     angleDisp = wrapAngle(angleDisp + dAng);
 
+    // эластичный GPU-хвост: мягко отстаёт по углу на поворотах и чуть вытягивается от скорости (0 перерисовок)
+    tailAng = lerpAngle(tailAng, angleDisp, 1 - Math.exp(-dt * 8));
+    const tailDelta = clamp(wrapAngle(tailAng - angleDisp), -0.24, 0.24);
+    tailAng = wrapAngle(angleDisp + tailDelta);
+    const desiredStretch = 0.68 + clamp(speed / 650, 0, 0.44);
+    tailStretch += (desiredStretch - tailStretch) * (1 - Math.exp(-dt * 8));
+
     // ближняя дуга (s >= 0) — поверх логотипа и кольца (z=6), дальняя (s < 0) — за логотипом (z=2)
     const z = returningTop || b > 0.15 || s >= 0 ? '6' : '2';
     if (z !== satZ) { sat.style.zIndex = z; satZ = z; }
+    const totalScale = scale * S.baseScale;
     sat.style.transform = `translate3d(${dispX.toFixed(2)}px,${dispY.toFixed(2)}px,0) scale(${totalScale.toFixed(3)})`;
     sat.style.opacity = alpha.toFixed(3);
     satSvg.style.transform = `rotate(${angleDisp.toFixed(4)}rad)`;
+    tailSvg.style.transform = `rotate(${tailAng.toFixed(4)}rad) scaleX(${tailStretch.toFixed(3)})`;
+    tailSvg.style.opacity = (reduceMotion ? 0 : tailStrength).toFixed(3);
 
-    drawTail(reduceMotion ? 0 : tailStrength, angleDisp);
-
-    /* — студия: плавное непрерывное перетекание золотого света между карточками — */
+    /* — студия: чистый GPU-композитинг (opacity на листовом span + transform, 0 пересчётов стилей детей) — */
     const st = S.studio;
     if (sc > st.top - S.H && sc < st.top + st.pinLen + S.H) {
       const q = clamp((sc - st.top) / st.pinLen, -0.5, 1.5);
@@ -429,16 +433,21 @@
         lastStudioQ = q;
         const enter = smooth(st.top - S.H * 0.5, st.top - S.H * 0.05, sc);
         const focus = clamp(q, 0, 1) * (spaceCards.length - 1);
-        spaceCards.forEach((el, i) => {
+        for (let i = 0; i < spaceCards.length; i++) {
+          const el = spaceCards[i];
           const dist = Math.abs(focus - i);
           const g = enter * Math.pow(Math.max(0, 1 - dist / 1.15), 1.5);
-          el.style.setProperty('--glow', g.toFixed(3));
+          spaceGlows[i].style.opacity = g.toFixed(3);
+          el.style.opacity = (0.66 + 0.34 * g).toFixed(3);
+          el.style.transform = S.mobile
+            ? `translate3d(${(4 * g).toFixed(2)}px,0,0)`
+            : `translate3d(0,${(-6 * g).toFixed(2)}px,0)`;
           el.classList.toggle('is-active', dist < 0.55 && enter > 0.35);
-        });
+        }
       }
     }
 
-    /* — галерея артистов: плавное непрерывное освещение при прокрутке фото — */
+    /* — галерея артистов: чистый GPU-композитинг без перерисовки теней и каскада переменных — */
     const ar = S.art;
     if (sc > ar.top - S.H * 1.2 && sc < ar.top + ar.pinLen + S.H * 1.2) {
       const T = ar.pinLen > 0 ? (clamp(sc - ar.top, 0, ar.pinLen) / ar.pinLen) * ar.maxT : 0;
@@ -446,125 +455,30 @@
         lastGalleryT = T;
         track.style.transform = `translate3d(${(-T).toFixed(2)}px,0,0)`;
         const half = S.W / 2;
-        artistCards.forEach((el, i) => {
+        for (let i = 0; i < artistCards.length; i++) {
+          const el = artistCards[i];
           const center = ar.padL + i * ar.step + ar.cardW / 2 - T;
           const d = clamp((center - half) / half, -1.6, 1.6);
           const ad = Math.abs(d);
           const g = Math.pow(Math.max(0, 1 - ad / 1.05), 1.55);
-          el.style.transform =
-            `perspective(1100px) rotateY(${(-d * 16).toFixed(2)}deg) translateZ(${(-ad * 70).toFixed(1)}px) scale(${(1 - Math.min(ad, 1) * 0.06).toFixed(3)})`;
-          el.style.setProperty('--glow', g.toFixed(3));
-          el.classList.toggle('is-center', ad < 0.35);
-        });
+          if (S.mobile) {
+            el.style.transform = `scale(${(1 - Math.min(ad, 1) * 0.06).toFixed(3)})`;
+          } else {
+            el.style.transform =
+              `perspective(1100px) rotateY(${(-d * 16).toFixed(2)}deg) translateZ(${(-ad * 70).toFixed(1)}px) scale(${(1 - Math.min(ad, 1) * 0.06).toFixed(3)})`;
+          }
+          artistGlows[i].style.opacity = g.toFixed(3);
+        }
         const idx = Math.round(T / ar.step);
-        artPrev.disabled = idx <= 0;
-        artNext.disabled = idx >= ar.n - 1;
+        if (idx !== lastArtIdx) {
+          lastArtIdx = idx;
+          artPrev.disabled = idx <= 0;
+          artNext.disabled = idx >= ar.n - 1;
+        }
       }
     }
 
     requestAnimationFrame(frame);
-  }
-
-  function updateTail(dt, dx, dy) {
-    // ограничиваем импульс за кадр, чтобы даже при мгновенном рывке хвост оставался плавным
-    const md = Math.hypot(dx, dy);
-    if (md > 22) { dx = (dx / md) * 22; dy = (dy / md) * 22; }
-    tailNodes[0].x = 0;
-    tailNodes[0].y = 0;
-    const follow = 1 - Math.exp(-dt * 15);
-    const maxSeg = 4.6; // локальная макс. длина ≈ 41px (в масштабе спутника)
-    for (let i = 1; i < TAIL_N; i++) {
-      const prev = tailNodes[i - 1], cur = tailNodes[i];
-      cur.x -= dx;
-      cur.y -= dy;
-      cur.x += (prev.x - cur.x) * follow;
-      cur.y += (prev.y - cur.y) * follow;
-      const sx = cur.x - prev.x, sy = cur.y - prev.y;
-      const d = Math.hypot(sx, sy);
-      if (d > maxSeg) {
-        cur.x = prev.x + (sx / d) * maxSeg;
-        cur.y = prev.y + (sy / d) * maxSeg;
-      }
-    }
-  }
-
-  function buildRibbonPath(curve, cum, nx, ny, L, hw) {
-    const m = curve.length;
-    let d = '';
-    for (let k = 0; k < m; k++) {
-      const w = hw * Math.pow(1 - cum[k] / L, 1.35);
-      d += (k === 0 ? 'M' : 'L') + (curve[k].x + nx[k] * w).toFixed(1) + ' ' + (curve[k].y + ny[k] * w).toFixed(1);
-    }
-    for (let k = m - 1; k >= 0; k--) {
-      const w = hw * Math.pow(1 - cum[k] / L, 1.35);
-      d += 'L' + (curve[k].x - nx[k] * w).toFixed(1) + ' ' + (curve[k].y - ny[k] * w).toFixed(1);
-    }
-    return d + 'Z';
-  }
-
-  function drawTail(strength, ang) {
-    if (strength <= 0.01) {
-      tailSvg.style.opacity = '0';
-      return;
-    }
-    const pts = [tailNodes[0]];
-    let rawLen = 0;
-    for (let i = 1; i < TAIL_N; i++) {
-      const lp = pts[pts.length - 1], p = tailNodes[i];
-      const d = Math.hypot(p.x - lp.x, p.y - lp.y);
-      if (d > 0.6) { pts.push(p); rawLen += d; }
-    }
-    const minLen = 26;
-    if (rawLen < minLen) {
-      const addLen = minLen - rawLen;
-      const last = pts[pts.length - 1];
-      const bx = -Math.cos(ang), by = -Math.sin(ang);
-      pts.push({ x: last.x + bx * addLen * 0.5, y: last.y + by * addLen * 0.5 });
-      pts.push({ x: last.x + bx * addLen, y: last.y + by * addLen });
-    }
-
-    // гладкий Catmull-Rom сплайн без граней
-    const curve = [];
-    const sub = 3;
-    const n = pts.length;
-    for (let i = 0; i < n - 1; i++) {
-      const p0 = pts[Math.max(0, i - 1)];
-      const p1 = pts[i];
-      const p2 = pts[i + 1];
-      const p3 = pts[Math.min(n - 1, i + 2)];
-      for (let j = 0; j < sub; j++) {
-        const t = j / sub, t2 = t * t, t3 = t2 * t;
-        curve.push({
-          x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
-          y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
-        });
-      }
-    }
-    curve.push({ x: pts[n - 1].x, y: pts[n - 1].y });
-
-    const m = curve.length;
-    const cum = new Array(m);
-    cum[0] = 0;
-    for (let k = 1; k < m; k++) cum[k] = cum[k - 1] + Math.hypot(curve[k].x - curve[k - 1].x, curve[k].y - curve[k - 1].y);
-    const L = cum[m - 1];
-    if (L < 2) { tailSvg.style.opacity = '0'; return; }
-
-    const nx = new Array(m), ny = new Array(m);
-    let lnx = 0, lny = 1;
-    for (let k = 0; k < m; k++) {
-      const a = curve[Math.max(0, k - 1)], b2 = curve[Math.min(m - 1, k + 1)];
-      const dx = b2.x - a.x, dy = b2.y - a.y, d = Math.hypot(dx, dy);
-      if (d > 1e-4) { lnx = -dy / d; lny = dx / d; }
-      nx[k] = lnx; ny[k] = lny;
-    }
-
-    const tip = curve[m - 1];
-    const tx2 = tip.x.toFixed(1), ty2 = tip.y.toFixed(1);
-    tailGlowGrad.setAttribute('x2', tx2); tailGlowGrad.setAttribute('y2', ty2);
-    tailCoreGrad.setAttribute('x2', tx2); tailCoreGrad.setAttribute('y2', ty2);
-    tailGlowPath.setAttribute('d', buildRibbonPath(curve, cum, nx, ny, L, 8.2));
-    tailCorePath.setAttribute('d', buildRibbonPath(curve, cum, nx, ny, L, 2.2));
-    tailSvg.style.opacity = strength.toFixed(3);
   }
 
   /* ---------- gallery navigation ---------- */
@@ -940,6 +854,7 @@
   if ('ResizeObserver' in window) {
     let lastH = 0;
     new ResizeObserver(() => {
+      if (S.mobile && root.clientWidth === measuredW) return;
       const h = root.scrollHeight;
       if (Math.abs(h - lastH) > 2) { lastH = h; queueMeasure(); }
     }).observe(document.body);
